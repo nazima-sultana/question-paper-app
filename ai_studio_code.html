@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exam Paper Creator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM CDN -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <!-- Babel for JSX compilation in-browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        @media print {
+            body {
+                background: white !important;
+                color: black !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-paper {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: 100% !important;
+                width: 100% !important;
+            }
+            .break-inside-avoid {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // Visual SVGs for standard control buttons
+        const Icons = {
+            Plus: () => (
+                <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+            ),
+            Trash: () => (
+                <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+            ),
+            Up: () => (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
+                </svg>
+            ),
+            Down: () => (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+            ),
+            Eye: () => (
+                <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+            ),
+            Edit: () => (
+                <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+            ),
+            Print: () => (
+                <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                </svg>
+            ),
+            Reset: () => (
+                <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.14 10.94a8.25 8.25 0 01-14.1 6m-1-5l5-5m-.5 14h-5m15-4v5m0 0h-5m5-5l-5-5" />
+                </svg>
+            ),
+            ChevronDown: () => (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                </svg>
+            ),
+            ChevronUp: () => (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
+                </svg>
+            )
+        };
+
+        const initialHeader = {
+            schoolName: "Springfield International School",
+            examType: "SA1",
+            className: "Class X",
+            subject: "Science",
+            date: "2026-10-15",
+            duration: "3 Hours"
+        };
+
+        const initialSections = [
+            {
+                id: "sec-1",
+                name: "SECTION A (MCQs)",
+                instruction: "Answer all questions. Each question carries 1 mark.",
+                questions: [
+                    {
+                        id: "q-1",
+                        type: "mcq",
+                        text: "Which of the following is an inert gas?",
+                        options: ["Oxygen", "Nitrogen", "Helium", "Hydrogen"],
+                        marks: 1
+                    },
+                    {
+                        id: "q-2",
+                        type: "mcq",
+                        text: "What is the primary site of photosynthesis in plants?",
+                        options: ["Mitochondria", "Chloroplast", "Ribosome", "Nucleus"],
+                        marks: 1
+                    }
+                ]
+            },
+            {
+                id: "sec-2",
+                name: "SECTION B (Short Answers)",
+                instruction: "Answer the following in 30-50 words each.",
+                questions: [
+                    {
+                        id: "q-3",
+                        type: "short",
+                        text: "Distinguish between physical and chemical changes with examples.",
+                        options: [],
+                        marks: 3
+                    }
+                ]
+            }
+        ];
+
+        function App() {
+            // Load state from local storage or fallback to defaults
+            const [header, setHeader] = useState(() => {
+                const saved = localStorage.getItem('qp_header');
+                return saved ? JSON.parse(saved) : initialHeader;
+            });
+
+            const [sections, setSections] = useState(() => {
+                const saved = localStorage.getItem('qp_sections');
+                return saved ? JSON.parse(saved) : initialSections;
+            });
+
+            const [activeTab, setActiveTab] = useState('edit'); // 'edit' | 'preview'
+            const [isHeaderExpanded, setIsHeaderExpanded] = useState(true);
+
+            // Sync state with local storage
+            useEffect(() => {
+                localStorage.setItem('qp_header', JSON.stringify(header));
+            }, [header]);
+
+            useEffect(() => {
+                localStorage.setItem('qp_sections', JSON.stringify(sections));
+            }, [sections]);
+
+            // Auto-calculate Total Marks
+            const totalMarks = useMemo(() => {
+                return sections.reduce((acc, sec) => {
+                    return acc + sec.questions.reduce((qAcc, q) => qAcc + (Number(q.marks) || 0), 0);
+                }, 0);
+            }, [sections]);
+
+            const handleHeaderChange = (field, value) => {
+                setHeader(prev => ({ ...prev, [field]: value }));
+            };
+
+            const resetPaper = () => {
+                if (window.confirm("Are you sure you want to reset this paper? All custom edits will be lost.")) {
+                    setHeader(initialHeader);
+                    setSections(initialSections);
+                }
+            };
+
+            const addSection = () => {
+                const nextChar = String.fromCharCode(65 + sections.length);
+                const newSec = {
+                    id: `sec-${Date.now()}`,
+                    name: `SECTION ${nextChar}`,
+                    instruction: "Answer the questions as instructed.",
+                    questions: []
+                };
+                setSections([...sections, newSec]);
+            };
+
+            const updateSection = (secId, field, value) => {
+                setSections(sections.map(s => s.id === secId ? { ...s, [field]: value } : s));
+            };
+
+            const deleteSection = (secId) => {
+                if (window.confirm("Delete this entire section and its questions?")) {
+                    setSections(sections.filter(s => s.id !== secId));
+                }
+            };
+
+            const moveSection = (idx, direction) => {
+                const targetIdx = idx + direction;
+                if (targetIdx < 0 || targetIdx >= sections.length) return;
+                const copy = [...sections];
+                const temp = copy[idx];
+                copy[idx] = copy[targetIdx];
+                copy[targetIdx] = temp;
+                setSections(copy);
+            };
+
+            const addQuestion = (secId, type) => {
+                const newQ = {
+                    id: `q-${Date.now()}`,
+                    type,
+                    text: "",
+                    options: type === 'mcq' ? ["Option A", "Option B", "Option C", "Option D"] : [],
+                    marks: type === 'mcq' ? 1 : type === 'short' ? 2 : 5
+                };
+                setSections(sections.map(s => {
+                    if (s.id === secId) {
+                        return { ...s, questions: [...s.questions, newQ] };
+                    }
+                    return s;
+                }));
+            };
+
+            const updateQuestion = (secId, qId, field, value) => {
+                setSections(sections.map(s => {
+                    if (s.id === secId) {
+                        return {
+                            ...s,
+                            questions: s.questions.map(q => {
+                                if (q.id === qId) {
+                                    if (field === 'type') {
+                                        const options = value === 'mcq' ? ["", "", "", ""] : [];
+                                        const marks = value === 'mcq' ? 1 : value === 'short' ? 2 : 5;
+                                        return { ...q, type: value, options, marks };
+                                    }
+                                    return { ...q, [field]: value };
+                                }
+                                return q;
+                            })
+                        };
+                    }
+                    return s;
+                }));
+            };
+
+            const updateOption = (secId, qId, optIdx, value) => {
+                setSections(sections.map(s => {
+                    if (s.id === secId) {
+                        return {
+                            ...s,
+                            questions: s.questions.map(q => {
+                                if (q.id === qId) {
+                                    const opts = [...q.options];
+                                    opts[optIdx] = value;
+                                    return { ...q, options: opts };
+                                }
+                                return q;
+                            })
+                        };
+                    }
+                    return s;
+                }));
+            };
+
+            const deleteQuestion = (secId, qId) => {
+                setSections(sections.map(s => {
+                    if (s.id === secId) {
+                        return { ...s, questions: s.questions.filter(q => q.id !== qId) };
+                    }
+                    return s;
+                }));
+            };
+
+            const moveQuestion = (secId, idx, direction) => {
+                setSections(sections.map(s => {
+                    if (s.id === secId) {
+                        const targetIdx = idx + direction;
+                        if (targetIdx < 0 || targetIdx >= s.questions.length) return s;
+                        const copyQ = [...s.questions];
+                        const temp = copyQ[idx];
+                        copyQ[idx] = copyQ[targetIdx];
+                        copyQ[targetIdx] = temp;
+                        return { ...s, questions: copyQ };
+                    }
+                    return s;
+                }));
+            };
+
+            const changeQuestionSection = (fromSecId, toSecId, qId) => {
+                let questionObj = null;
+                // Grab question data
+                sections.forEach(s => {
+                    if (s.id === fromSecId) {
+                        questionObj = s.questions.find(q => q.id === qId);
+                    }
+                });
+                if (!questionObj) return;
+
+                setSections(sections.map(s => {
+                    if (s.id === fromSecId) {
+                        return { ...s, questions: s.questions.filter(q => q.id !== qId) };
+                    }
+                    if (s.id === toSecId) {
+                        return { ...s, questions: [...s.questions, questionObj] };
+                    }
+                    return s;
+                }));
+            };
+
+            return (
+                <div className="flex flex-col min-h-screen">
+                    {/* TOP BAR / NAVIGATION */}
+                    <header className="no-print bg-indigo-900 text-white shadow-md sticky top-0 z-50">
+                        <div className="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+                            <div className="flex items-center space-x-2">
+                                <span className="text-xl font-bold tracking-tight">PaperGen</span>
+                                <span className="bg-indigo-700 text-xs text-indigo-200 px-2 py-0.5 rounded-full font-semibold">
+                                    Total: {totalMarks} Marks
+                                </span>
+                            </div>
+                            
+                            <div className="flex items-center space-x-2">
+                                <button 
+                                    onClick={() => setActiveTab('edit')}
+                                    className={`px-3 py-1.5 rounded-lg text-sm font-semibold flex items-center transition-colors ${activeTab === 'edit' ? 'bg-indigo-700 text-white' : 'hover:bg-indigo-800 text-indigo-100'}`}
+                                >
+                                    <Icons.Edit /> Edit
+                                </button>
+                                <button 
+                                    onClick={() => setActiveTab('preview')}
+                                    className={`px-3 py-1.5 rounded-lg text-sm font-semibold flex items-center transition-colors ${activeTab === 'preview' ? 'bg-indigo-700 text-white' : 'hover:bg-indigo-800 text-indigo-100'}`}
+                                >
+                                    <Icons.Eye /> Preview
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* MAIN CONTENT AREA */}
+                    <main className="flex-1 max-w-6xl w-full mx-auto p-4 pb-20">
+                        
+                        {activeTab === 'edit' && (
+                            <div className="no-print space-y-4">
+                                
+                                {/* COLLAPSIBLE EXAM HEADER DETAILS */}
+                                <section className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                                    <div className="flex justify-between items-center pb-2 border-b border-slate-100 mb-3">
+                                        <h2 className="font-bold text-slate-700 flex items-center">
+                                            Header Metadata
+                                        </h2>
+                                        <button 
+                                            onClick={() => setIsHeaderExpanded(!isHeaderExpanded)}
+                                            className="text-indigo-600 hover:text-indigo-800 text-sm font-semibold flex items-center gap-1 focus:outline-none"
+                                        >
+                                            {isHeaderExpanded ? "Collapse Fields" : "Expand Fields"}
+                                            {isHeaderExpanded ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
+                                        </button>
+                                    </div>
+
+                                    {isHeaderExpanded ? (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-500 mb-1">Institution/School Name</label>
+                                                <input 
+                                                    type="text" 
+                                                    value={header.schoolName}
+                                                    onChange={e => handleHeaderChange('schoolName', e.target.value)}
+                                                    className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                    placeholder="e.g. Springfield Academy"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-500 mb-1">Exam Type</label>
+                                                <select 
+                                                    value={header.examType}
+                                                    onChange={e => handleHeaderChange('examType', e.target.value)}
+                                                    className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                >
+                                                    {['FA1', 'FA2', 'FA3', 'FA4', 'SA1', 'SA2'].map(opt => (
+                                                        <option key={opt} value={opt}>{opt}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-500 mb-1">Class/Grade</label>
+                                                <input 
+                                                    type="text" 
+                                                    value={header.className}
+                                                    onChange={e => handleHeaderChange('className', e.target.value)}
+                                                    className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                    placeholder="e.g. Class IX"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-500 mb-1">Subject</label>
+                                                <input 
+                                                    type="text" 
+                                                    value={header.subject}
+                                                    onChange={e => handleHeaderChange('subject', e.target.value)}
+                                                    className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                    placeholder="e.g. Mathematics"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-500 mb-1">Exam Date</label>
+                                                <input 
+                                                    type="date" 
+                                                    value={header.date}
+                                                    onChange={e => handleHeaderChange('date', e.target.value)}
+                                                    className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-500 mb-1">Duration</label>
+                                                <input 
+                                                    type="text" 
+                                                    value={header.duration}
+                                                    onChange={e => handleHeaderChange('duration', e.target.value)}
+                                                    className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                    placeholder="e.g. 2 Hours"
+                                                />
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg">
+                                            <div><strong>School:</strong> {header.schoolName || "Not set"}</div>
+                                            <div><strong>Exam:</strong> {header.examType} - {header.subject || "Not set"}</div>
+                                            <div><strong>Class:</strong> {header.className || "Not set"}</div>
+                                            <div><strong>Duration:</strong> {header.duration || "Not set"}</div>
+                                        </div>
+                                    )}
+                                </section>
+
+                                {/* SECTIONS LIST */}
+                                <section className="space-y-4">
+                                    {sections.map((sec, secIdx) => (
+                                        <div key={sec.id} className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                                            
+                                            {/* Section Controls */}
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 mb-4">
+                                                <div className="flex-1 space-y-2">
+                                                    <input 
+                                                        type="text" 
+                                                        value={sec.name}
+                                                        onChange={e => updateSection(sec.id, 'name', e.target.value)}
+                                                        className="font-bold text-slate-800 text-lg bg-transparent border-b border-dashed border-slate-300 focus:border-indigo-500 focus:outline-none w-full py-0.5"
+                                                        placeholder="Section Title (e.g. SECTION A)"
+                                                    />
+                                                    <input 
+                                                        type="text" 
+                                                        value={sec.instruction}
+                                                        onChange={e => updateSection(sec.id, 'instruction', e.target.value)}
+                                                        className="text-xs text-slate-500 bg-transparent border-b border-dashed border-slate-200 focus:border-indigo-500 focus:outline-none w-full py-0.5"
+                                                        placeholder="Directions or Instructions for students"
+                                                    />
+                                                </div>
+
+                                                <div className="flex items-center space-x-1 self-end sm:self-center">
+                                                    <button 
+                                                        onClick={() => moveSection(secIdx, -1)} 
+                                                        disabled={secIdx === 0}
+                                                        className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
+                                                        title="Move Section Up"
+                                                    >
+                                                        <Icons.Up />
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => moveSection(secIdx, 1)} 
+                                                        disabled={secIdx === sections.length - 1}
+                                                        className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent"
+                                                        title="Move Section Down"
+                                                    >
+                                                        <Icons.Down />
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => deleteSection(sec.id)} 
+                                                        className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50"
+                                                        title="Delete Section"
+                                                    >
+                                                        <Icons.Trash />
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {/* Section Questions */}
+                                            <div className="space-y-4">
+                                                {sec.questions.map((q, qIdx) => (
+                                                    <div key={q.id} className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 relative">
+                                                        
+                                                        {/* Question Metadata Toolbar */}
+                                                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-200 text-xs">
+                                                            <div className="flex items-center space-x-2">
+                                                                <span className="font-bold text-slate-500">Q{qIdx + 1}</span>
+                                                                <select 
+                                                                    value={q.type}
+                                                                    onChange={e => updateQuestion(sec.id, q.id, 'type', e.target.value)}
+                                                                    className="bg-white border border-slate-200 rounded px-2 py-1 focus:outline-none font-semibold text-slate-600"
+                                                                >
+                                                                    <option value="mcq">MCQ</option>
+                                                                    <option value="short">Short Answer</option>
+                                                                    <option value="long">Long Answer</option>
+                                                                </select>
+                                                            </div>
+
+                                                            <div className="flex items-center space-x-2 flex-wrap sm:flex-nowrap">
+                                                                {/* Marks Setter */}
+                                                                <div className="flex items-center space-x-1 mr-2">
+                                                                    <label className="text-slate-500 font-semibold">Marks:</label>
+                                                                    <input 
+                                                                        type="number"
+                                                                        value={q.marks}
+                                                                        min="0"
+                                                                        onChange={e => updateQuestion(sec.id, q.id, 'marks', parseInt(e.target.value) || 0)}
+                                                                        className="w-12 bg-white border border-slate-200 rounded px-1.5 py-1 text-center font-bold text-slate-700"
+                                                                    />
+                                                                </div>
+
+                                                                {/* Move Question between Sections */}
+                                                                {sections.length > 1 && (
+                                                                    <div className="flex items-center space-x-1 mr-2">
+                                                                        <span className="text-slate-400">Move To:</span>
+                                                                        <select
+                                                                            value={sec.id}
+                                                                            onChange={e => changeQuestionSection(sec.id, e.target.value, q.id)}
+                                                                            className="bg-white border border-slate-200 rounded px-1.5 py-1 text-slate-600 focus:outline-none"
+                                                                        >
+                                                                            {sections.map(s => (
+                                                                                <option key={s.id} value={s.id}>
+                                                                                    {s.name ? (s.name.length > 15 ? s.name.substring(0, 15) + '...' : s.name) : "Section"}
+                                                                                </option>
+                                                                            ))}
+                                                                        </select>
+                                                                    </div>
+                                                                )}
+
+                                                                {/* Reordering and deleting buttons within current section */}
+                                                                <div className="flex items-center space-x-0.5 border-l border-slate-200 pl-2">
+                                                                    <button 
+                                                                        onClick={() => moveQuestion(sec.id, qIdx, -1)}
+                                                                        disabled={qIdx === 0}
+                                                                        className="p-1 rounded text-slate-500 hover:bg-slate-200 disabled:opacity-30"
+                                                                        title="Move Question Up"
+                                                                    >
+                                                                        <Icons.Up />
+                                                                    </button>
+                                                                    <button 
+                                                                        onClick={() => moveQuestion(sec.id, qIdx, 1)}
+                                                                        disabled={qIdx === sec.questions.length - 1}
+                                                                        className="p-1 rounded text-slate-500 hover:bg-slate-200 disabled:opacity-30"
+                                                                        title="Move Question Down"
+                                                                    >
+                                                                        <Icons.Down />
+                                                                    </button>
+                                                                    <button 
+                                                                        onClick={() => deleteQuestion(sec.id, q.id)}
+                                                                        className="p-1.5 rounded text-rose-500 hover:bg-rose-100 ml-1"
+                                                                        title="Delete Question"
+                                                                    >
+                                                                        <Icons.Trash />
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Question text */}
+                                                        <textarea
+                                                            value={q.text}
+                                                            onChange={e => updateQuestion(sec.id, q.id, 'text', e.target.value)}
+                                                            className="w-full text-sm bg-white border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                            placeholder="Enter question wording..."
+                                                            rows="2"
+                                                        />
+
+                                                        {/* MCQ options inputs */}
+                                                        {q.type === 'mcq' && (
+                                                            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 pl-1">
+                                                                {q.options.map((opt, oIdx) => (
+                                                                    <div key={oIdx} className="flex items-center space-x-2">
+                                                                        <span className="text-xs font-bold text-slate-400">({String.fromCharCode(65 + oIdx)})</span>
+                                                                        <input 
+                                                                            type="text"
+                                                                            value={opt}
+                                                                            onChange={e => updateOption(sec.id, q.id, oIdx, e.target.value)}
+                                                                            className="flex-1 text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                                                            placeholder={`Option ${String.fromCharCode(65 + oIdx)}`}
+                                                                        />
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ))}
+
+                                                {sec.questions.length === 0 && (
+                                                    <div className="text-center py-8 border-2 border-dashed border-slate-200 rounded-xl text-slate-400 text-sm">
+                                                        No questions in this section. Add questions using the buttons below.
+                                                    </div>
+                                                )}
+
+                                                {/* Question creation triggers */}
+                                                <div className="pt-2 flex flex-wrap gap-2 justify-center sm:justify-start">
+                                                    <button 
+                                                        onClick={() => addQuestion(sec.id, 'mcq')}
+                                                        className="flex items-center bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3 py-2 rounded-lg text-xs font-bold transition-colors"
+                                                    >
+                                                        <Icons.Plus /> MCQ
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => addQuestion(sec.id, 'short')}
+                                                        className="flex items-center bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-3 py-2 rounded-lg text-xs font-bold transition-colors"
+                                                    >
+                                                        <Icons.Plus /> Short Answer
+                                                    </button>
+                                                    <button 
+                                                        onClick={() => addQuestion(sec.id, 'long')}
+                                                        className="flex items-center bg-amber-50 hover:bg-amber-100 text-amber-700 px-3 py-2 rounded-lg text-xs font-bold transition-colors"
+                                                    >
+                                                        <Icons.Plus /> Long Answer
+                                                    </button>
+                                                </div>
+
+                                            </div>
+                                        </div>
+                                    ))}
+                                </section>
+
+                                {/* Bottom Utilities Panel */}
+                                <div className="flex flex-wrap gap-3 justify-between items-center py-4">
+                                    <button 
+                                        onClick={addSection}
+                                        className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-lg text-sm flex items-center shadow-sm transition-colors"
+                                    >
+                                        <Icons.Plus /> Add New Section
+                                    </button>
+                                    
+                                    <button 
+                                        onClick={resetPaper}
+                                        className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-4 py-2.5 rounded-lg text-sm flex items-center transition-colors"
+                                    >
+                                        <Icons.Reset /> Reset Creator
+                                    </button>
+                                </div>
+
+                            </div>
+                        )}
+
+                        {/* PRINT PREVIEW VIEWPORT */}
+                        {activeTab === 'preview' && (
+                            <div className="space-y-4">
+                                <div className="no-print bg-indigo-50 border border-indigo-200 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-indigo-900">
+                                    <div className="flex items-center space-x-2">
+                                        <svg className="w-5 h-5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        <span>Ready for printing! Click the export button to generate a clean PDF.</span>
+                                    </div>
+                                    <button 
+                                        onClick={() => window.print()}
+                                        className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-lg text-xs shrink-0 flex items-center shadow transition-colors"
+                                    >
+                                        <Icons.Print /> Print / Save PDF
+                                    </button>
+                                </div>
+
+                                {/* Actual paper mockups mimicking classic exam sheets */}
+                                <div className="print-paper bg-white text-black font-serif shadow-lg border border-slate-300 mx-auto p-8 sm:p-14 max-w-[21cm] min-h-[29.7cm] flex flex-col justify-between">
+                                    <div>
+                                        {/* Exam Header */}
+                                        <div className="text-center space-y-1 mb-6">
+                                            <h1 className="text-2xl font-bold uppercase tracking-wide leading-tight">
+                                                {header.schoolName || "SCHOOL NAME"}
+                                            </h1>
+                                            <h2 className="text-md font-bold uppercase tracking-wider">
+                                                {header.examType || "EXAMINATION"}
+                                            </h2>
+                                        </div>
+
+                                        {/* Paper Metadata Table */}
+                                        <div className="border-y-2 border-black py-2.5 px-1 mb-6 text-xs sm:text-sm grid grid-cols-2 md:grid-cols-3 gap-y-2.5 gap-x-4">
+                                            <div>
+                                                <span className="font-bold">Class:</span> {header.className || "____________"}
+                                            </div>
+                                            <div>
+                                                <span className="font-bold">Subject:</span> {header.subject || "____________"}
+                                            </div>
+                                            <div className="md:text-right">
+                                                <span className="font-bold">Date:</span> {header.date || "____________"}
+                                            </div>
+                                            <div>
+                                                <span className="font-bold">Duration:</span> {header.duration || "____________"}
+                                            </div>
+                                            <div className="md:col-span-2 md:text-right">
+                                                <span className="font-bold">Max. Marks:</span> {totalMarks}
+                                            </div>
+                                        </div>
+
+                                        {/* Examination Sections */}
+                                        {sections.map((sec, secIdx) => (
+                                            <div key={sec.id} className="mb-6 break-inside-avoid">
+                                                {/* Section Title */}
+                                                <div className="text-center mb-1">
+                                                    <h3 className="font-bold uppercase tracking-wide text-sm sm:text-base">
+                                                        {sec.name || `SECTION ${String.fromCharCode(65 + secIdx)}`}
+                                                    </h3>
+                                                </div>
+                                                {/* Section Instructions */}
+                                                {sec.instruction && (
+                                                    <div className="text-center mb-4 text-xs italic">
+                                                        {sec.instruction}
+                                                    </div>
+                                                )}
+
+                                                {/* Section Questions */}
+                                                <div className="space-y-4">
+                                                    {sec.questions.map((q, qIdx) => (
+                                                        <div key={q.id} className="break-inside-avoid">
+                                                            <div className="flex justify-between items-start space-x-4">
+                                                                <div className="flex-1 text-sm leading-relaxed">
+                                                                    <span className="font-bold mr-1.5">Q{qIdx + 1}.</span>
+                                                                    <span className="whitespace-pre-wrap">{q.text || "___________________________________________"}</span>
+                                                                </div>
+                                                                <span className="text-sm font-bold shrink-0 min-w-[30px] text-right">
+                                                                    [{q.marks}]
+                                                                </span>
+                                                            </div>
+
+                                                            {/* MCQ options inside printable view */}
+                                                            {q.type === 'mcq' && q.options && q.options.length > 0 && (
+                                                                <div className="grid grid-cols-2 gap-x-8 gap-y-1.5 mt-2.5 pl-7 text-xs sm:text-sm">
+                                                                    {q.options.map((opt, oIdx) => (
+                                                                        <div key={oIdx} className="flex items-start">
+                                                                            <span className="font-bold mr-1.5">({String.fromCharCode(65 + oIdx)})</span>
+                                                                            <span>{opt || "________________"}</span>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                    {sec.questions.length === 0 && (
+                                                        <p className="text-center text-gray-400 italic text-xs py-2">
+                                                            No questions in this section.
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    {/* Footer line */}
+                                    <div className="text-center text-xs border-t border-slate-200 pt-4 mt-8 opacity-60">
+                                        --- End of Question Paper ---
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                    </main>
+
+                    {/* MOBILE QUICK-ACTION BOTTOM BAR */}
+                    <footer className="no-print bg-slate-900 text-white fixed bottom-0 left-0 right-0 z-50 border-t border-slate-800 shadow-2xl block sm:hidden">
+                        <div className="flex justify-between items-center px-6 py-2">
+                            <div className="flex flex-col">
+                                <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Total Paper Marks</span>
+                                <span className="text-base font-bold text-emerald-400">{totalMarks} Marks</span>
+                            </div>
+                            <div className="flex space-x-2">
+                                {activeTab === 'edit' ? (
+                                    <button 
+                                        onClick={() => setActiveTab('preview')}
+                                        className="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 px-4 py-2 rounded-lg text-xs font-bold flex items-center transition-colors"
+                                    >
+                                        <Icons.Eye /> Preview Paper
+                                    </button>
+                                ) : (
+                                    <div className="flex space-x-1">
+                                        <button 
+                                            onClick={() => setActiveTab('edit')}
+                                            className="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-xs font-bold flex items-center transition-colors"
+                                        >
+                                            <Icons.Edit /> Edit
+                                        </button>
+                                        <button 
+                                            onClick={() => window.print()}
+                                            className="bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 px-3 py-2 rounded-lg text-xs font-bold flex items-center transition-colors"
+                                        >
+                                            <Icons.Print /> Print
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
